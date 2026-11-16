@@ -42,10 +42,14 @@
 
 ;; This determines the style of line numbers in effect. If set to `nil', line
 ;; numbers are disabled. For relative line numbers, set this to `relative'.
-(setq display-line-numbers-type t)
+(setq! display-line-numbers-type t)
+(global-display-line-numbers-mode 1)
+
+(custom-set-faces!
+  '(line-number :foreground "#7c8590"))
 
 ;; For Mac OS German keyboard
-(setq mac-right-option-modifier 'none)
+(setq! mac-right-option-modifier 'none)
 
 ;; Enable windmove for easy window navigation
 (use-package! windmove
@@ -84,9 +88,6 @@
 ;; You can also try 'gd' (or 'C-c c d') to jump to their definition and see how
 ;; they are implemented.
 
-;; Instant GitHub-flavored Markdown/Org preview using a grip subprocess
-(add-hook 'markdown-mode-hook #'grip-mode)
-
 ;; Restore old substitution behaviour on s
 (remove-hook 'doom-first-input-hook #'evil-snipe-mode)
 
@@ -94,42 +95,186 @@
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 
 ;; Specify directories for Projectile to check for projects on startup
-(setq projectile-project-search-path '("~/programming/code/"))
+(setq! projectile-project-search-path '("~/code/"))
+
+;; Case-sensitive searches as global default
+(setq-default case-fold-search nil)
 
 ;; Because evil-search mode ignores or smart search (or evil-ex-search-case?) overrides case-fold-search
-(setq evil-ex-search-case 'sensitive)
+(setq! evil-ex-search-case 'sensitive)
 
-(setq org-src-preserve-indentation nil)
-(setq org-edit-src-content-indentation 0)
+(setq! org-src-preserve-indentation nil)
+(setq! org-edit-src-content-indentation 0)
 
 ;; Unbind M-. in evil-normal-state-map
 (define-key evil-normal-state-map (kbd "M-.") nil)
 
+;; Sigh
+(setq! comint-process-echoes t)
+
+
+;;;; Markdown
+
 ;; Enable org-mode Markdown export backend
 (after! org (add-to-list 'org-export-backends 'md))
 
+
+;;;; Python
+
+;; The only sane solution I could find to work with the complementary poison
+;; to snake oil that is virtual envs
+;;
+;; TODO Replace this (auto-virtualenvwrapper) with envrc, then remove this and
+;; its line in packages.el.
+;; - Why: this switches the venv for all of Emacs, and keeps the last one active
+;;   in projects without one (unless `auto-virtualenvwrapper-auto-deactivate').
+;;   envrc keeps each project's environment separate, and handles other
+;;   environment variables too.
+;; - What this provides:
+;;   - `python-shell-virtualenv-root' (via its old name, ...-path): starts Python
+;;     shells in the venv. Not needed if the venv comes first on `exec-path',
+;;     which activating it in .envrc does.
+;;   - `gud-pdb-command-name' to "python -m pdb": set it by hand if M-x pdb
+;;     needs it.
+;; - First, for every project with a virtual env:
+;;   1. Put these lines in its .envrc:
+;;        export VIRTUAL_ENV="$PWD/<venv-folder-name>"
+;;        PATH_add "$VIRTUAL_ENV/bin"
+;;   2. Run `direnv allow' there. Repeat after every edit to it.
+(use-package! auto-virtualenvwrapper
+  :hook ((python-mode . auto-virtualenvwrapper-activate)
+         (window-configuration-change-hook . auto-virtualenvwrapper-activate)
+         (focus-in-hook . auto-virtualenvwrapper-activate)))
+
+;; Sigh: copying and pasting an entire definition and more, just to change a part of :command
+(flycheck-def-config-file-var flycheck-python-ruff-config python-ruff
+                              '("pyproject.toml" "ruff.toml" ".ruff.toml"))
+
+(flycheck-define-checker python-ruff
+  "A Python syntax and style checker using the ruff.
+To override the path to the ruff executable, set
+`flycheck-python-ruff-executable'.
+
+See URL `https://beta.ruff.rs/docs/'."
+  :command ("ruff"
+            "check"
+            (config-file "--config" flycheck-python-ruff-config)
+            "--output-format=concise"
+            "--stdin-filename" (eval (or buffer-file-name "stdin"))
+            "-")
+  :standard-input t
+  :error-filter (lambda (errors)
+                  (let ((errors (flycheck-sanitize-errors errors)))
+                    (seq-map #'flycheck-flake8-fix-error-level errors)))
+  :error-patterns
+  ((warning line-start
+            (file-name) ":" line ":" (optional column ":") " "
+            (id (one-or-more (any alpha)) (one-or-more digit)) " "
+            (message (one-or-more not-newline))
+            line-end))
+  :modes (python-mode python-ts-mode)
+  :next-checkers ((warning . python-mypy)))
+
+(defun python-flycheck-setup ()
+  (progn
+    (flycheck-select-checker 'python-ruff)
+    (flycheck-add-next-checker 'python-ruff 'python-mypy)
+    ))
+(after! flycheck
+  (add-to-list 'flycheck-checkers 'python-ruff)
+  (add-hook 'python-mode-local-vars-hook #'python-flycheck-setup 'append)
+  )
+
+;; bathing in snake oil
+(use-package! eglot
+  :ensure t
+  :defer t
+  :hook ((python-mode . eglot-ensure)
+         (python-mode . hs-minor-mode)
+         (python-mode . (lambda () (set-fill-column 88))))
+  :config
+  (setq-default eglot-workspace-configuration
+                '((:pylsp . (:configurationSources ["yapf"]
+                             :plugins (:flake8 (:enabled :json-false
+                                                :maxLineLength 88)
+                                       :isort (:enabled t)
+                                       :ruff (:enabled t
+                                              :lineLength 88)
+                                       :yapf (:enabled t)))))))
+
 ;; uncomment if ever needed again for sane Python code block indentation
-(setq python-indent-guess-indent-offset-verbose t)
-(setq tab-width 4)
-(setq python-indent-offset 4)
+(setq! python-indent-guess-indent-offset-verbose t)
+(setq! tab-width 4)
+(setq! python-indent-offset 4)
 
-;; Associate .vue Files with web-mode
-(add-to-list 'auto-mode-alist '("\\.vue\\'" . web-mode))
-(setq web-mode-enable-current-element-highlight t)
-(setq web-mode-enable-current-column-highlight t)
+(use-package envrc
+  :ensure t
+  :config
+  (envrc-global-mode))
 
-;; Only (perhaps) relevant if I ever try to make LSP for Clojure work again
-;; Remove lookup handlers conflict between LSP, cider, and clj-refactor?
-;(use-package! cider
-;  :after clojure-mode
-;  :config
-;  (set-lookup-handlers! 'cider-mode nil))
-;
-;(use-package! clj-refactor
-;  :after clojure-mode
-;  :config
-;  (set-lookup-handlers! 'clj-refactor-mode nil))
+(defun org-insert-python-block ()
+  "Insert a Python code block header with session and output graphics options."
+  (interactive)
+  (insert "#+BEGIN_SRC python :session\n")
+  (insert "#+END_SRC\n")
+  (previous-line 1))  ;; Move cursor to the newly inserted block
 
-;; Display en- and em-dashes in-buffer. Doesn't seem to work.
-;(add-hook 'org-mode-hook (lambda () (push '("--" . ?–) prettify-symbols-alist)))
-;(add-hook 'org-mode-hook (lambda () (push '("---" . ?—) prettify-symbols-alist)))
+(defun org-insert-python-block-with-results ()
+  (interactive)
+  (insert "#+BEGIN_SRC python :session :results file\n")
+  (insert "#+END_SRC\n")
+  (previous-line 1))  ;; Move cursor to the newly inserted block
+
+(defun org-insert-python-block-with-name ()
+  "Insert a Python code block header with session and output graphics options."
+  (interactive)
+  (insert "#+BEGIN_SRC python :session py\n")
+  (insert "#+END_SRC\n")
+  (previous-line 1))  ;; Move cursor to the newly inserted block
+
+(map! :leader
+      :desc "Insert Python code block"
+      "i p" #'org-insert-python-block
+      :desc "Insert Python code block with results"
+      "i P" #'org-insert-python-block-with-results)
+
+;(after! org
+;  (require 'org-tempo)
+;  (setq org-structure-template-alist
+;        (append org-structure-template-alist
+;                '(("py" . "src python :session")
+;                  ("pyr" . "src python :session :results output")
+;                  ("pyn" . "src python :session py")
+;                  ("pynr" . "src python :session py :results output")))))
+
+
+;;;; Org-babel
+
+(setq! org-babel-default-header-args:python
+       '((:session . "default")
+         (:dir . (lambda () (file-name-directory buffer-file-name)))))
+
+(setenv "PATH" (concat (getenv "PATH") "/Library/TeX/texbin"))
+(setq! exec-path (append exec-path '("/Library/TeX/texbin")))
+
+(setq! org-export-use-babel t)
+(setq! org-babel-default-header-args
+       '((:session . "none")
+         (:results . "replace")
+         (:exports . "both")))
+
+(use-package! claude-code
+  :bind-keymap ("C-c c" . claude-code-command-map)
+  :bind (:repeat-map my-claude-code-map ("M" . claude-code-cycle-mode))
+  :config
+  (add-hook 'claude-code-process-environment-functions #'monet-start-server-function)
+  (monet-mode 1)
+  (claude-code-mode))
+(setq! claude-code-terminal-backend 'vterm)
+;; Because Steve Molitor can't get basic logic straight
+(setq! claude-code-program "~/.local/bin/claude")
+;; Default t ignores height-only window changes, so the chat stays stuck at
+;; the height it started with (e.g. half the frame after a split).
+;; Also should be added to shell profile (for direct usage in terminal)
+(setenv "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "1")
+(setq claude-code-optimize-window-resize nil)

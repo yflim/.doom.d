@@ -49,11 +49,21 @@
 ;; ...Or *all* packages (NOT RECOMMENDED; will likely break things)
 ;; (unpin! t)
 
-(package! flycheck-clj-kondo)
-(package! lsp-treemacs)
-(package! grip-mode)
-(package! ox-pandoc)
-(package! projectile)
+(package! auto-virtualenvwrapper)
+(package! envrc)
+(package! helm-org-rifle)
 (package! rg)
 (package! web-mode)
 (package! wgrep)
+
+(package! inheritenv
+  :recipe (:host github :repo "purcell/inheritenv"))
+(package! monet
+  :recipe (:host github :repo "stevemolitor/monet"))
+(package! claude-code
+  :recipe (:host github :repo "stevemolitor/claude-code.el"
+           :branch "main" :depth 1
+           :files ("*.el" (:exclude "images/*"))))
+
+;; allow for the version required by transient (in turn needed by Claude Code)
+(unpin! compat)
