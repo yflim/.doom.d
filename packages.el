@@ -49,6 +49,7 @@
 ;; ...Or *all* packages (NOT RECOMMENDED; will likely break things)
 ;(unpin! t)
 
+(package! cider :pin "501e1686")
 (package! flycheck-clj-kondo)
 (package! lsp-treemacs)
 (package! grip-mode)
@@ -57,3 +58,14 @@
 (package! rg)
 (package! web-mode)
 (package! wgrep)
+
+;; for Claude Code
+(package! inheritenv
+  :recipe (:host github :repo "purcell/inheritenv"))
+(package! vterm)
+(package! monet
+  :recipe (:host github :repo "stevemolitor/monet"))
+(package! claude-code
+  :recipe (:host github :repo "stevemolitor/claude-code.el"
+           :branch "main" :depth 1
+           :files ("*.el" (:exclude "images/*"))))

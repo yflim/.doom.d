@@ -81,6 +81,9 @@
 ;; Enable org-mode Markdown export backend
 (after! org (add-to-list 'org-export-backends 'md))
 
+;; Telling CIDER the obvious
+(setq cider-clojure-cli-aliases ":repl:dev")
+
 ;; uncomment if ever needed again for sane Python code block indentation
 (setq python-indent-guess-indent-offset-verbose t)
 (setq tab-width 4)
@@ -90,6 +93,20 @@
 (add-to-list 'auto-mode-alist '("\\.vue\\'" . web-mode))
 (setq web-mode-enable-current-element-highlight t)
 (setq web-mode-enable-current-column-highlight t)
+
+(use-package! claude-code
+  :bind-keymap ("C-c c" . claude-code-command-map)
+  :bind (:repeat-map my-claude-code-map ("M" . claude-code-cycle-mode))
+  :config
+  (add-hook 'claude-code-process-environment-functions #'monet-start-server-function)
+  (monet-mode 1)
+  (claude-code-mode))
+(setq claude-code-terminal-backend 'vterm)
+;; Default t ignores height-only window changes, so the chat stays stuck at
+;; the height it started with (e.g. half the frame after a split).
+;; Also should be added to shell profile
+(setenv "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "1")
+(setq claude-code-optimize-window-resize nil)
 
 ;; Only (perhaps) relevant if I ever try to make LSP for Clojure work again
 ;; Remove lookup handlers conflict between LSP, cider, and clj-refactor?
