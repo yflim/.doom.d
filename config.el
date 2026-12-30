@@ -89,6 +89,11 @@
 (setq tab-width 4)
 (setq python-indent-offset 4)
 
+;; primarily for Python (environment management), but in principle unrelated
+(use-package envrc
+  :config
+  (envrc-global-mode))
+
 ;; Associate .vue Files with web-mode
 (add-to-list 'auto-mode-alist '("\\.vue\\'" . web-mode))
 (setq web-mode-enable-current-element-highlight t)

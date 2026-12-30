@@ -59,6 +59,9 @@
 (package! web-mode)
 (package! wgrep)
 
+;; primarily for Python (environment management), but in principle unrelated
+(package! envrc)
+
 ;; for Claude Code
 (package! inheritenv
   :recipe (:host github :repo "purcell/inheritenv"))
