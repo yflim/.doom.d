@@ -89,6 +89,14 @@
 (setq tab-width 4)
 (setq python-indent-offset 4)
 
+;; for 'basedpyright`
+(add-to-list 'exec-path (expand-file-name "~/Library/Python/3.14/bin"))
+(setenv "PATH" (concat (expand-file-name "~/Library/Python/3.14/bin") ":" (getenv "PATH")))
+(setq lsp-pyright-langserver-command "basedpyright")
+
+;; band-aid for Emacs-Python-version (3.14) incompatibility...
+(setenv "PYTHONWARNINGS" "ignore::DeprecationWarning")
+
 ;; primarily for Python (environment management), but in principle unrelated
 (use-package envrc
   :config
