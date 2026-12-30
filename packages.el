@@ -62,6 +62,9 @@
 ;; primarily for Python (environment management), but in principle unrelated
 (package! envrc)
 
+;; navigate, edit and execute code split into cells in .py
+(package! code-cells)
+
 ;; for Claude Code
 (package! inheritenv
   :recipe (:host github :repo "purcell/inheritenv"))
